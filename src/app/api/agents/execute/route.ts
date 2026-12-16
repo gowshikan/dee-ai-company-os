@@ -11,7 +11,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
 
-  let decoded;
+  let decoded: Awaited<ReturnType<typeof adminAuth.verifyIdToken>>;
   try {
     decoded = await adminAuth.verifyIdToken(token);
   } catch {
@@ -39,8 +39,8 @@ export async function POST(request: NextRequest) {
     const taskRef = adminDb.collection("tasks").doc(taskId);
     const executionRef = adminDb.collection("agent_executions").doc();
 
-    // Create the execution record and move the task to its final draft state
-    // in one transaction. This prevents tasks being stranded in "Executing".
+    // Commit the execution record and task state together so tasks cannot be
+    // stranded in an intermediate "Executing" state.
     const outcome = await adminDb.runTransaction(async (transaction) => {
       const snapshot = await transaction.get(taskRef);
       if (!snapshot.exists) {
