@@ -16,6 +16,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { AGENT_CATALOG } from "@/lib/agent-catalog";
 import {
   Bot, Plus, Search, Play, Pause, ClipboardList,
   ArrowLeft, X, Clock3, Send,
@@ -87,24 +88,18 @@ export default function AgentsPage() {
 
         if (!active) return;
 
-        if (existingAgents.empty) {
-          const batch = writeBatch(db);
-
-          defaultAgents.forEach((agent, index) => {
-            const agentId = [
-              "ai-business-manager",
-              "sales-agent",
-              "marketing-agent",
-              "finance-agent",
-              "project-agent",
-            ][index];
-
-            batch.set(doc(db, "agents", agentId), {
+        const batch = writeBatch(db);
+        const existingIds = new Set(existingAgents.docs.map((item) => item.id));
+        AGENT_CATALOG.forEach((agent) => {
+          if (!existingIds.has(agent.id)) {
+            batch.set(doc(db, "agents", agent.id), {
               ...agent,
+              status: "Active",
               createdAt: serverTimestamp(),
             });
-          });
-
+          }
+        });
+        if (AGENT_CATALOG.some((agent) => !existingIds.has(agent.id))) {
           await batch.commit();
         }
 
