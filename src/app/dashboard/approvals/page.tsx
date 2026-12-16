@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   RefreshCw,
   ArrowLeft,
+  Play,
 } from "lucide-react";
 import {
   collection,
@@ -48,6 +49,7 @@ export default function ApprovalsPage() {
   const [loading, setLoading] = useState(true);
   const [userId, setUserId] = useState("");
   const [busyId, setBusyId] = useState("");
+  const [executingId, setExecutingId] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("Pending");
@@ -146,6 +148,36 @@ export default function ApprovalsPage() {
       setError("Approval failed. Check your Firestore rules.");
     } finally {
       setBusyId("");
+    }
+  }
+
+  async function executeTask(task: Task) {
+    if (task.status !== "Approved" || executingId) return;
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      setError("Please sign in again before executing this task.");
+      return;
+    }
+    setExecutingId(task.id);
+    setNotice("");
+    setError("");
+    try {
+      const idToken = await currentUser.getIdToken();
+      const response = await fetch("/api/agents/execute", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({ taskId: task.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Execution request failed.");
+      setNotice("Agent work draft created. Open the task record in Firestore for its structured work package.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Agent execution failed.");
+    } finally {
+      setExecutingId("");
     }
   }
 
@@ -323,8 +355,21 @@ export default function ApprovalsPage() {
                 )}
 
                 {task.status === "Approved" && (
-                  <p className="mt-4 rounded-lg bg-[#00FF7F]/10 p-3 text-sm text-[#00FF7F]">
-                    Authorized by owner. Agent execution has not started.
+                  <div className="mt-4 rounded-lg bg-[#00FF7F]/10 p-3 text-sm text-[#00FF7F]">
+                    <p>Authorized by owner. Ready to prepare an agent work draft.</p>
+                    <button
+                      disabled={executingId !== ""}
+                      onClick={() => executeTask(task)}
+                      className="mt-3 flex items-center gap-2 rounded-lg bg-[#00FF7F] px-4 py-2 font-semibold text-black disabled:opacity-50"
+                    >
+                      <Play size={15} />
+                      {executingId === task.id ? "Preparing draft..." : "Run agent"}
+                    </button>
+                  </div>
+                )}
+                {task.status === "Draft ready for owner review" && (
+                  <p className="mt-4 rounded-lg bg-sky-500/10 p-3 text-sm text-sky-300">
+                    Agent work draft is ready for owner review. No external action was performed.
                   </p>
                 )}
 
