@@ -28,25 +28,25 @@ const modules = [
     name: "Sales & CRM",
     description: "Leads, clients and follow-ups",
     icon: Users,
-    href: "#",
+    href: "/dashboard/crm",
   },
   {
     name: "Marketing",
     description: "Campaigns and social media",
     icon: Megaphone,
-    href: "#",
+    href: "/dashboard/marketing",
   },
   {
     name: "Finance",
     description: "Income, expenses and reports",
     icon: Wallet,
-    href: "#",
+    href: "/dashboard/finance",
   },
   {
     name: "Projects",
     description: "Tasks and project operations",
     icon: FolderKanban,
-    href: "#",
+    href: "/dashboard/projects",
   },
   {
     name: "Approvals",
@@ -144,18 +144,12 @@ export default function DashboardPage() {
                 </p>
 
                 <p className="mt-5 text-xs text-gray-500">
-                  {module.href === "#" ? "Module setup pending" : "Open module"}
+                  "Open module"
                 </p>
               </div>
             );
 
-            return module.href === "#" ? (
-              <div key={module.name}>{content}</div>
-            ) : (
-              <Link key={module.name} href={module.href}>
-                {content}
-              </Link>
-            );
+            <Link key={module.name} href={module.href}>{content}</Link>
           })}
         </div>
       </section>
