@@ -1,4 +1,4 @@
-﻿
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -149,7 +149,7 @@ export default function DashboardPage() {
               </div>
             );
 
-            <Link key={module.name} href={module.href}>{content}</Link>
+            return <Link key={module.name} href={module.href}>{content}</Link>;
           })}
         </div>
       </section>
