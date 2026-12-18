@@ -381,8 +381,7 @@ export default function AgentsPage() {
             <select
               required
               value={selectedAgent}
-              onChange={(e) =>
-              <option value="master-agent">DEE AI Master Agent — Auto Assign</option> setSelectedAgent(e.target.value)}
+              onChange={(e) => setSelectedAgent(e.target.value)}
               className="mb-5 w-full rounded-lg border border-white/10 bg-[#07100B] p-3 text-sm text-white"
             >
               {agents.map((agent) => (
