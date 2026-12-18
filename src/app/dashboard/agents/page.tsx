@@ -16,6 +16,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { AGENT_CATALOG } from "@/lib/agent-catalog";
 import {
   Bot, Plus, Search, Play, Pause, ClipboardList,
   ArrowLeft, X, Clock3, Send,
@@ -87,24 +88,18 @@ export default function AgentsPage() {
 
         if (!active) return;
 
-        if (existingAgents.empty) {
-          const batch = writeBatch(db);
-
-          defaultAgents.forEach((agent, index) => {
-            const agentId = [
-              "ai-business-manager",
-              "sales-agent",
-              "marketing-agent",
-              "finance-agent",
-              "project-agent",
-            ][index];
-
-            batch.set(doc(db, "agents", agentId), {
+        const batch = writeBatch(db);
+        const existingIds = new Set(existingAgents.docs.map((item) => item.id));
+        AGENT_CATALOG.forEach((agent) => {
+          if (!existingIds.has(agent.id)) {
+            batch.set(doc(db, "agents", agent.id), {
               ...agent,
+              status: "Active",
               createdAt: serverTimestamp(),
             });
-          });
-
+          }
+        });
+        if (AGENT_CATALOG.some((agent) => !existingIds.has(agent.id))) {
           await batch.commit();
         }
 
@@ -177,70 +172,47 @@ export default function AgentsPage() {
 
   async function createTask(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-
     if (!taskTitle.trim() || !selectedAgent || !user) return;
-
     const agent = agents.find((item) => item.id === selectedAgent);
-    if (!agent) return;
-
-    setSaving(true);
-    setError("");
-    setNotice("");
-
+    if (selectedAgent !== "master-agent" && !agent) return;
+    setSaving(true); setError(""); setNotice("");
     try {
-      // First save the task in Firestore.
-      const taskRef = await addDoc(collection(db, "tasks"), {
-        title: taskTitle.trim(),
-        agentId: agent.id,
-        agentName: agent.name,
-        status: "Awaiting approval",
-        createdAt: serverTimestamp(),
-        createdBy: user.uid,
-      });
-
-      setTaskTitle("");
-      setShowForm(false);
-
-      // Then request a server-side Telegram notification.
+      const idToken = await user.getIdToken();
+      let taskId = "";
+      if (selectedAgent === "master-agent") {
+        const response = await fetch("/api/agents/dispatch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+          body: JSON.stringify({ title: taskTitle.trim() }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Master Agent dispatch failed.");
+        taskId = result.taskId;
+        setNotice(`Master Agent assigned this task to ${result.assignedAgent.name}. Awaiting approval.`);
+      } else {
+        const taskRef = await addDoc(collection(db, "tasks"), {
+          title: taskTitle.trim(), agentId: agent!.id, agentName: agent!.name,
+          status: "Awaiting approval", createdAt: serverTimestamp(), createdBy: user.uid,
+        });
+        taskId = taskRef.id;
+      }
+      setTaskTitle(""); setShowForm(false);
       try {
-        const idToken = await user.getIdToken();
-
         const response = await fetch("/api/telegram/notify", {
           method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({
-            taskId: taskRef.id,
-          }),
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${idToken}` },
+          body: JSON.stringify({ taskId }),
         });
-
         const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.error || "Telegram notification failed.");
-        }
-
-        setNotice(
-          "Task saved. Telegram approval notification sent successfully."
-        );
-      } catch (notificationError) {
-        const message =
-          notificationError instanceof Error
-            ? notificationError.message
-            : "Telegram notification failed.";
-
-        setNotice(
-          "Task saved to Firestore, but Telegram notification failed: " +
-          message
-        );
+        if (!response.ok) throw new Error(result.error || "Telegram notification failed.");
+        setNotice((current) => (current ? current + " " : "") + "Telegram approval notification sent.");
+      } catch (notifyError) {
+        const message = notifyError instanceof Error ? notifyError.message : "Telegram notification failed.";
+        setNotice((current) => (current ? current + " " : "") + "Task saved, but Telegram notification failed: " + message);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Task creation failed.");
-    } finally {
-      setSaving(false);
-    }
+    } finally { setSaving(false); }
   }
 
   if (loading) {
@@ -265,7 +237,7 @@ export default function AgentsPage() {
 
         <button
           onClick={() => {
-            setSelectedAgent(agents[0]?.id ?? "");
+            setSelectedAgent("master-agent");
             setShowForm(true);
           }}
           disabled={agents.length === 0}
@@ -412,6 +384,7 @@ export default function AgentsPage() {
               onChange={(e) => setSelectedAgent(e.target.value)}
               className="mb-5 w-full rounded-lg border border-white/10 bg-[#07100B] p-3 text-sm text-white"
             >
+              <option value="master-agent">DEE AI Master Agent — Auto Assign</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.id}>
                   {agent.name} ({agent.status})
