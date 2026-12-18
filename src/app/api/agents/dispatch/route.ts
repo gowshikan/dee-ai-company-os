@@ -66,14 +66,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Description must be text up to 5000 characters" }, { status: 400 });
   }
 
-  const agent = chooseAgent(body.title);
+  const title = body.title.trim();
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const agent = chooseAgent(title);
   try {
     const taskRef = adminDb.collection("tasks").doc();
     const dispatchRef = adminDb.collection("agent_dispatches").doc();
     await adminDb.runTransaction(async (transaction) => {
       transaction.create(taskRef, {
-        title: body.title!.trim(),
-        description: typeof body.description === "string" ? body.description.trim() : "",
+        title,
+        description,
         agentId: agent.id,
         agentName: agent.name,
         assignedBy: "master-agent",
