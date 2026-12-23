@@ -59,15 +59,17 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
   }
 
-  if (typeof body.title !== "string" || !body.title.trim() || body.title.length > 1000) {
+  const rawTitle = body.title;
+  const rawDescription = body.description;
+  if (typeof rawTitle !== "string" || !rawTitle.trim() || rawTitle.length > 1000) {
     return NextResponse.json({ error: "Task title must contain 1–1000 characters" }, { status: 400 });
   }
-  if (body.description !== undefined && (typeof body.description !== "string" || body.description.length > 5000)) {
+  if (rawDescription !== undefined && (typeof rawDescription !== "string" || rawDescription.length > 5000)) {
     return NextResponse.json({ error: "Description must be text up to 5000 characters" }, { status: 400 });
   }
 
-  const title = body.title.trim();
-  const description = typeof body.description === "string" ? body.description.trim() : "";
+  const title = rawTitle.trim();
+  const description = typeof rawDescription === "string" ? rawDescription.trim() : "";
   const agent = chooseAgent(title);
   try {
     const taskRef = adminDb.collection("tasks").doc();
